@@ -1,0 +1,11 @@
+# Raw screenshot captures — contain personal browser chrome/bookmarks
+screenshots/raw/
+
+# Store upload packages
+*.zip
+
+# Local tooling
+.claude/
+
+# Internal business docs
+MONETIZATION.md

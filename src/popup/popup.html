@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header>
+    <img src="../../icons/icon32.png" alt="" width="20" height="20" />
+    <h1>AI Mission Control</h1>
+  </header>
+
+  <ul id="sessions"></ul>
+  <p id="empty" hidden>
+    No AI tabs detected.<br />
+    Open ChatGPT, Claude, Gemini, Perplexity, or AI Studio and they'll show up here.
+  </p>
+
+  <footer>
+    <label>
+      <input type="checkbox" id="alwaysNotify" />
+      Notify even when the tab is focused
+    </label>
+    <label>
+      <input type="checkbox" id="showMeter" />
+      Show context meter on AI pages
+    </label>
+    <button id="openConverter">📄 PDF → Markdown converter</button>
+  </footer>
+
+  <script src="popup.js"></script>
+</body>
+</html>

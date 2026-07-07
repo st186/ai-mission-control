@@ -189,9 +189,46 @@ function jsonToMarkdown(text) {
   );
 }
 
+// ---------- licensing ----------
+
+async function checkQuota() {
+  const lic = await chrome.runtime
+    .sendMessage({ type: "can-convert" })
+    .catch(() => ({ allowed: true })); // background unreachable — fail open
+  if (lic?.allowed) return true;
+  setStatus("");
+  $("drop").style.display = "none";
+  const panel = document.createElement("div");
+  panel.style.cssText =
+    "background:#22222c;border:1px solid #e8833a;border-radius:12px;padding:24px;text-align:center";
+  panel.innerHTML =
+    `<h2 style="margin-bottom:8px">You've used your free conversions for this month</h2>` +
+    `<p style="color:#9a9aa8;margin-bottom:16px">Pro gives you unlimited conversions — and keeps saving you tokens on every upload.</p>`;
+  const btn = document.createElement("button");
+  btn.textContent = "Upgrade to Pro";
+  btn.addEventListener("click", () =>
+    chrome.runtime.sendMessage({ type: "open-payment" })
+  );
+  panel.appendChild(btn);
+  document.body.insertBefore(panel, $("status"));
+  return false;
+}
+
+function recordConversion(md) {
+  // Rough savings estimate: raw uploads typically cost ~2.5× the markdown.
+  const mdTokens = Math.round(md.length / CHARS_PER_TOKEN);
+  chrome.runtime
+    .sendMessage({
+      type: "record-conversion",
+      tokensSaved: Math.round(mdTokens * 1.5)
+    })
+    .catch(() => {});
+}
+
 // ---------- dispatch ----------
 
 async function convert(arrayBuffer, name) {
+  if (!(await checkQuota())) return;
   currentName = name.replace(/\.(pdf|csv|json)$/i, "") || "document";
 
   if (/\.csv$/i.test(name)) {
@@ -270,6 +307,7 @@ function showResult(md, pageCount) {
   $("output").value = md;
   $("output").classList.add("shown");
   $("actions").classList.add("shown-flex");
+  recordConversion(md);
 }
 
 $("drop").addEventListener("click", () => $("file").click());

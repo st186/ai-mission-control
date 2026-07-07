@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "AI Mission Control",
-  "version": "0.3.8",
+  "version": "0.4.0",
   "description": "Mission control for AI power users: session notifications, context meters, and token-saving tools.",
   "permissions": [
     "notifications",

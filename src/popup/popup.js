@@ -144,5 +144,34 @@ document.getElementById("openConverter").addEventListener("click", () => {
   window.close();
 });
 
+// Plan status + tokens-saved counter (the number that sells Pro later).
+chrome.runtime.sendMessage({ type: "get-license" }, (lic) => {
+  if (chrome.runtime.lastError || !lic) return;
+  const el = document.getElementById("planStatus");
+  if (lic.tokensSavedTotal > 0) {
+    const saved = document.createElement("div");
+    saved.className = "saved";
+    saved.textContent = `💰 ~${fmtTokens(lic.tokensSavedTotal)} tokens saved with conversions`;
+    el.appendChild(saved);
+  }
+  if (!lic.enabled) return; // paywall off — no plan UI
+  const plan = document.createElement("div");
+  plan.className = "saved";
+  plan.textContent = lic.pro
+    ? "⭐ Pro — unlimited conversions"
+    : `Free plan — ${lic.conversions}/${lic.freeLimit} conversions used this month`;
+  el.appendChild(plan);
+  if (!lic.pro) {
+    const up = document.createElement("button");
+    up.id = "upgrade";
+    up.textContent = "⭐ Upgrade to Pro";
+    up.addEventListener("click", () => {
+      chrome.runtime.sendMessage({ type: "open-payment" });
+      window.close();
+    });
+    el.appendChild(up);
+  }
+});
+
 refresh();
 setInterval(refresh, 1000);

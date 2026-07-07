@@ -98,6 +98,24 @@ footer label { display: flex; align-items: center; gap: 7px; cursor: pointer; ma
 }
 #openConverter:hover { background: var(--card-hover); }
 
+#planStatus .saved {
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--done);
+}
+#upgrade {
+  width: 100%;
+  margin-top: 8px;
+  background: var(--running);
+  color: #16161d;
+  border: 0;
+  border-radius: 8px;
+  padding: 8px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .tokenbar {
   height: 4px;
   border-radius: 2px;

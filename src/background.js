@@ -6,6 +6,56 @@
 
 const MIN_RUN_MS = 2000; // ignore blips shorter than this — not worth a ping
 
+// ---------- monetization (ExtPay) ----------
+// Flip MONETIZATION_ENABLED to true AFTER registering the extension at
+// https://extensionpay.com with the short id below and connecting Stripe.
+// While false: no paywall, no ExtPay network calls; stats still accumulate
+// so the "tokens saved" number is meaningful from day one.
+const MONETIZATION_ENABLED = false;
+const EXTPAY_ID = "ai-mission-control"; // must match extensionpay.com registration
+const FREE_CONVERSIONS_PER_MONTH = 5;
+
+let extpay = null;
+if (MONETIZATION_ENABLED) {
+  try {
+    importScripts("../vendor/ExtPay.js");
+    extpay = ExtPay(EXTPAY_ID);
+    extpay.startBackground();
+  } catch (e) {
+    console.error("ExtPay init failed — paywall disabled:", e);
+    extpay = null;
+  }
+}
+
+async function isPro() {
+  if (!extpay) return false;
+  try {
+    const user = await extpay.getUser();
+    return !!user?.paid;
+  } catch {
+    // Network hiccup — fail open. Never lock a paying user out.
+    return true;
+  }
+}
+
+function currentMonthKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+async function getStats() {
+  const { aimcStats } = await chrome.storage.sync.get("aimcStats");
+  const month = currentMonthKey();
+  if (!aimcStats || aimcStats.month !== month) {
+    return { month, conversions: 0, tokensSavedMonth: 0, tokensSavedTotal: aimcStats?.tokensSavedTotal ?? 0 };
+  }
+  return aimcStats;
+}
+
+async function saveStats(stats) {
+  await chrome.storage.sync.set({ aimcStats: stats }).catch(() => {});
+}
+
 // Serialize state read-modify-write cycles; messages can arrive concurrently.
 let queue = Promise.resolve();
 function withSessions(fn) {
@@ -145,6 +195,52 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       delete pendingMd[sender.tab.id];
       await chrome.storage.session.set({ pendingMd }).catch(() => {});
     })();
+    return;
+  }
+
+  // ---------- licensing / stats ----------
+
+  if (msg.type === "can-convert") {
+    (async () => {
+      const stats = await getStats();
+      if (!MONETIZATION_ENABLED || (await isPro())) {
+        sendResponse({ allowed: true, pro: true, remaining: null });
+        return;
+      }
+      const remaining = FREE_CONVERSIONS_PER_MONTH - stats.conversions;
+      sendResponse({ allowed: remaining > 0, pro: false, remaining: Math.max(0, remaining) });
+    })();
+    return true;
+  }
+
+  if (msg.type === "record-conversion") {
+    (async () => {
+      const stats = await getStats();
+      stats.conversions += 1;
+      stats.tokensSavedMonth = (stats.tokensSavedMonth ?? 0) + (msg.tokensSaved ?? 0);
+      stats.tokensSavedTotal = (stats.tokensSavedTotal ?? 0) + (msg.tokensSaved ?? 0);
+      await saveStats(stats);
+    })();
+    return;
+  }
+
+  if (msg.type === "get-license") {
+    (async () => {
+      const stats = await getStats();
+      sendResponse({
+        enabled: MONETIZATION_ENABLED,
+        pro: await isPro(),
+        conversions: stats.conversions,
+        freeLimit: FREE_CONVERSIONS_PER_MONTH,
+        tokensSavedMonth: stats.tokensSavedMonth ?? 0,
+        tokensSavedTotal: stats.tokensSavedTotal ?? 0
+      });
+    })();
+    return true;
+  }
+
+  if (msg.type === "open-payment") {
+    if (extpay) extpay.openPaymentPage();
     return;
   }
 
